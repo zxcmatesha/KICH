@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KICH — Стриминговая платформа нового поколения</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.7/dist/hls.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Unbounded:wght@700;800;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Unbounded', 'sans-serif'],
+                    },
+                    colors: {
+                        kich: {
+                            bg: '#0b0c0e',
+                            surface: '#14161a',
+                            surfaceHover: '#1c1f24',
+                            border: '#252830',
+                            accent: '#c8ff00',
+                            accentHover: '#b3e600',
+                            live: '#ff2a54',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0c0e; }
+        ::-webkit-scrollbar-thumb { background: #252830; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3a3f4b; }
+
+        @keyframes pulseLive {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.65; transform: scale(1.1); }
+        }
+        .live-dot { animation: pulseLive 1.8s infinite ease-in-out; }
+
+        .thumb-cyber {
+            background: radial-gradient(circle at 20% 20%, #2b1055 0%, #14161a 65%), linear-gradient(135deg, #c8ff0022 0%, transparent 60%);
+        }
+        .thumb-twitch {
+            background: radial-gradient(circle at 75% 20%, #5b21b6 0%, #14161a 68%), linear-gradient(135deg, #a855f726 0%, transparent 60%);
+        }
+    </style>
+</head>
+<body class="bg-kich-bg text-white font-sans antialiased selection:bg-kich-accent selection:text-black overflow-x-hidden">
+
+    <!-- ==================== ВЕРХНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ ==================== -->
+    <header class="sticky top-0 z-50 h-16 bg-kich-bg/95 backdrop-blur-md border-b border-kich-border px-4 lg:px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-5">
+            <a href="#" onclick="switchView('home', event)" class="flex items-center gap-2.5 group focus:outline-none">
+                <div class="w-9 h-9 rounded-xl bg-white text-black flex items-center justify-center shadow-md group-hover:bg-kich-accent transition-colors duration-200">
+                    <svg viewBox="0 0 100 110" class="w-6 h-6" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="51" cy="14" r="7.5" fill="currentColor"/>
+                        <path d="M50 28 C54 44, 46 60, 23 80" stroke="currentColor" stroke-width="10.5" stroke-linecap="round"/>
+                        <path d="M44 58 C57 44, 71 42, 82 47" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
+                        <path d="M45 59 C63 65, 65 88, 51 100" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
+                        <path d="M42 63 C39 77, 45 88, 53 93" stroke="currentColor" stroke-width="7.5" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <span class="font-display font-black text-xl tracking-wider text-white group-hover:text-kich-accent transition-colors italic">
+                    KICH
+                </span>
+            </a>
+
+            <nav class="hidden md:flex items-center gap-1">
+                <button onclick="switchView('home')" id="nav-browse" class="px-3.5 py-2 rounded-lg text-sm font-semibold text-kich-accent bg-kich-surface transition">
+                    Обзор
+                </button>
+                <button onclick="switchView('studio')" id="nav-studio" class="px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-300 hover:text-white hover:bg-kich-surface transition flex items-center gap-1.5">
+                    <i data-lucide="radio" class="w-4 h-4 text-kich-live"></i>
+                    <span>Студия</span>
+                </button>
+                <button onclick="switchView('admin')" id="nav-admin" class="hidden px-3.5 py-2 rounded-lg text-sm font-semibold text-amber-400 hover:bg-kich-surface transition flex items-center gap-1.5">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span>Админ-панель</span>
+                </button>
+            </nav>
+        </div>
+
+        <div class="flex-1 max-w-md hidden sm:block">
+            <div class="relative">
+                <input 
+                    type="text" 
+                    id="search-input"
+                    oninput="handleSearch(this.value)"
+                    placeholder="Поиск эфиров, Twitch-каналов и авторов..." 
+                    class="w-full bg-kich-surface border border-kich-border focus:border-kich-accent rounded-xl pl-4 pr-10 py-2 text-sm text-white placeholder-gray-400 focus:outline-none transition"
+                >
+                <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+        </div>
+
+        <div id="header-auth-area" class="flex items-center gap-2.5"></div>
+    </header>
+
+    <!-- ==================== ОСНОВНОЙ МАКЕТ ==================== -->
+    <div class="flex min-h-[calc(100vh-4rem)]">
+        
+        <!-- ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ -->
+        <aside class="w-16 lg:w-64 shrink-0 bg-kich-surface/60 border-r border-kich-border flex flex-col justify-between transition-all duration-200">
+            <div class="p-3">
+                <div class="hidden lg:flex items-center justify-between px-2 mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Сейчас в эфире</span>
+                    <span id="sidebar-live-count" class="px-2 py-0.5 rounded-full bg-kich-surfaceHover text-[11px] font-bold text-kich-accent">0</span>
+                </div>
+                
+                <div id="sidebar-channels" class="space-y-1.5"></div>
+
+                <div class="hidden lg:block mt-6 p-4 rounded-2xl bg-gradient-to-br from-kich-surfaceHover to-kich-bg border border-kich-border">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-kich-accent text-black">LIVE ПЛАТФОРМА</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-white mb-1">Запусти свой стрим</h4>
+                    <p class="text-xs text-gray-400 leading-relaxed mb-3">Выходи в эфир через OBS Studio, веб-камеру, захват экрана или подключи Twitch-канал.</p>
+                    <button onclick="goToStudio()" class="w-full py-2 rounded-xl bg-white hover:bg-kich-accent text-black text-xs font-bold transition">
+                        Открыть Студию
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ЦЕНТРАЛЬНАЯ ОБЛАСТЬ КОНТЕНТА -->
+        <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
+
+            <!-- ==================== 1. ГЛАВНАЯ СТРАНИЦА ==================== -->
+            <div id="view-home">
+                <section class="mb-8 rounded-3xl bg-gradient-to-r from-kich-surface via-kich-surfaceHover to-kich-surface border border-kich-border p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                    <div class="max-w-2xl">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-kich-accent/10 border border-kich-accent/30 text-kich-accent text-xs font-bold mb-3">
+                            <span class="w-2 h-2 rounded-full bg-kich-accent live-dot"></span>
+                            <span>ПРЯМЫЕ ЭФИРЫ И TWITCH-МОСТ</span>
+                        </div>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2">
+                            Прямые эфиры на <span class="text-kich-accent font-display italic">KICH</span>
+                        </h1>
+                        <p class="text-sm text-gray-400 leading-relaxed">
+                            Смотрите эфиры стримеров KICH и подключённые Twitch-каналы прямо в плеере KICH с общим чатом платформы.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 shrink-0">
+                        <button onclick="goToStudio()" class="px-5 py-3 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-sm transition flex items-center gap-2 shadow-lg shadow-kich-accent/10">
+                            <i data-lucide="video" class="w-4 h-4"></i>
+                            <span>Запустить трансляцию</span>
+                        </button>
+                        <button id="home-admin-quick-btn" onclick="switchView('admin')" class="hidden px-4 py-3 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 font-bold text-sm transition flex items-center gap-2">
+                            <i data-lucide="shield-check" class="w-4 h-4"></i>
+                            <span>Админ-панель</span>
+                        </button>
+                    </div>
+                </section>
+
+                <section class="mb-7">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-base sm:text-lg font-extrabold text-white">Категории</h2>
+                        <span id="live-counter-label" class="text-xs font-semibold text-gray-400">Активных эфиров: 0</span>
+                    </div>
+                    <div id="categories-bar" class="flex flex-wrap gap-2"></div>
+                </section>
+
+                <section>
+                    <div id="streams-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+
+                    <div id="no-live-streams" class="py-16 px-6 text-center rounded-3xl bg-kich-surface border border-kich-border">
+                        <div class="w-16 h-16 rounded-2xl bg-kich-bg border border-kich-border flex items-center justify-center mx-auto mb-4 text-gray-400">
+                            <i data-lucide="radio" class="w-8 h-8"></i>
+                        </div>
+                        <h3 class="text-lg font-extrabold text-white mb-2">Сейчас нет активных трансляций</h3>
+                        <p class="text-sm text-gray-400 max-w-md mx-auto mb-6">
+                            Запустите свой эфир в Студии или включите Twitch-канал с галочкой в Админ-панели.
+                        </p>
+                        <div class="flex flex-wrap items-center justify-center gap-3">
+                            <button onclick="goToStudio()" class="px-5 py-2.5 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-sm transition inline-flex items-center gap-2">
+                                <i data-lucide="play-circle" class="w-4 h-4"></i>
+                                <span>Начать первый стрим</span>
+                            </button>
+                            <button onclick="openAuthModal('login')" class="px-5 py-2.5 rounded-xl bg-kich-bg hover:bg-kich-surfaceHover border border-kich-border text-white font-semibold text-sm transition">
+                                Войти в аккаунт
+                            </button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ==================== 2. ПРОСМОТР СТРИМА (THEATER MODE) ==================== -->
+            <section id="view-theater" class="hidden">
+                <div class="mb-4 flex items-center justify-between gap-2">
+                    <button onclick="switchView('home')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-kich-surface hover:bg-kich-surfaceHover border border-kich-border text-sm font-medium text-gray-200 transition">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span>Назад к эфирам</span>
+                    </button>
+                    <span id="theater-source-badge" class="text-xs font-semibold text-kich-accent bg-kich-surface px-3 py-1.5 rounded-xl border border-kich-border">Прямой эфир</span>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+                    <div class="xl:col-span-2 flex flex-col gap-4">
+                        <div class="relative aspect-video w-full rounded-2xl overflow-hidden border border-kich-border bg-black shadow-2xl">
+                            <video id="theater-video" autoplay playsinline controls class="w-full h-full object-cover bg-black"></video>
+                            <iframe id="theater-twitch-iframe" src="" class="hidden w-full h-full border-0" allowfullscreen></iframe>
+                            
+                            <div class="absolute top-3 left-3 flex items-center gap-2 pointer-events-none z-10">
+                                <span class="px-2.5 py-1 rounded-md bg-kich-live text-white text-xs font-extrabold tracking-wide flex items-center gap-1.5 shadow">
+                                    <span class="w-2 h-2 rounded-full bg-white live-dot"></span>
+                                    В ЭФИРЕ
+                                </span>
+                                <span id="theater-viewers-badge" class="px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-md text-xs font-semibold text-white">
+                                    1 зритель
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="p-4 sm:p-5 rounded-2xl bg-kich-surface border border-kich-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="flex items-start gap-3.5">
+                                <img id="theater-avatar" src="" alt="Аватар" class="w-12 h-12 rounded-2xl object-cover bg-kich-bg ring-2 ring-kich-live shrink-0">
+                                <div>
+                                    <h1 id="theater-title" class="text-base sm:text-lg font-bold text-white leading-snug">Название трансляции</h1>
+                                    <div class="flex flex-wrap items-center gap-2 mt-1 text-sm">
+                                        <span id="theater-streamer" class="font-bold text-kich-accent inline-flex items-center gap-1">Автор</span>
+                                        <span class="text-gray-500">•</span>
+                                        <span id="theater-category" class="text-gray-300">Категория</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button id="theater-follow-btn" onclick="toggleFollowCurrent()" class="px-4 py-2.5 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-sm transition flex items-center gap-1.5">
+                                    <i data-lucide="heart" class="w-4 h-4"></i>
+                                    <span>Подписаться</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Живой чат платформы KICH -->
+                    <div class="rounded-2xl bg-kich-surface border border-kich-border flex flex-col h-[500px] xl:h-auto">
+                        <div class="px-4 py-3 border-b border-kich-border flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-300">Чат KICH</span>
+                            <span id="chat-bot-status-pill" class="hidden text-[11px] font-bold px-2 py-0.5 rounded bg-kich-accent/15 text-kich-accent">Боты активны</span>
+                        </div>
+                        
+                        <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-2.5 text-sm"></div>
+
+                        <form onsubmit="sendChatMessage(event)" class="p-3 border-t border-kich-border flex gap-2">
+                            <input 
+                                type="text" 
+                                id="chat-input" 
+                                placeholder="Написать сообщение в чат KICH..." 
+                                class="flex-1 bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none"
+                            >
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-sm transition">
+                                <i data-lucide="send" class="w-4 h-4"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 3. СТУДИЯ ВЕЩАНИЯ ==================== -->
+            <section id="view-studio" class="hidden">
+                <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-white">Студия вещания KICH</h1>
+                        <p class="text-sm text-gray-400">Запустите реальный эфир, который сразу появится на главной странице для всех зрителей.</p>
+                    </div>
+                    <div id="studio-live-indicator" class="px-4 py-2 rounded-xl bg-kich-surface border border-kich-border text-xs font-bold text-gray-400 flex items-center gap-2 self-start">
+                        <span class="w-2.5 h-2.5 rounded-full bg-gray-500"></span>
+                        <span>ЭФИР НЕ ЗАПУЩЕН</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-7 space-y-5">
+                        <div class="p-5 rounded-2xl bg-kich-surface border border-kich-border space-y-4">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-gray-300">1. Выберите источник видеопотока</h2>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <button type="button" onclick="selectStreamMode('camera')" id="mode-btn-camera" class="p-3 rounded-xl border border-kich-accent bg-kich-accent/10 text-left transition">
+                                    <div class="flex items-center gap-2 font-bold text-sm text-kich-accent mb-1">
+                                        <i data-lucide="camera" class="w-4 h-4"></i>
+                                        <span>Веб-камера</span>
+                                    </div>
+                                    <p class="text-xs text-gray-400">Прямой эфир с камеры и микрофона</p>
+                                </button>
+                                <button type="button" onclick="selectStreamMode('screen')" id="mode-btn-screen" class="p-3 rounded-xl border border-kich-border bg-kich-bg hover:border-gray-600 text-left transition">
+                                    <div class="flex items-center gap-2 font-bold text-sm text-white mb-1">
+                                        <i data-lucide="monitor" class="w-4 h-4"></i>
+                                        <span>Захват экрана</span>
+                                    </div>
+                                    <p class="text-xs text-gray-400">Стрим игры, браузера или окна</p>
+                                </button>
+                                <button type="button" onclick="selectStreamMode('obs')" id="mode-btn-obs" class="p-3 rounded-xl border border-kich-border bg-kich-bg hover:border-gray-600 text-left transition">
+                                    <div class="flex items-center gap-2 font-bold text-sm text-white mb-1">
+                                        <i data-lucide="radio" class="w-4 h-4"></i>
+                                        <span>OBS Studio (HLS)</span>
+                                    </div>
+                                    <p class="text-xs text-gray-400">Подключение потока по ссылке .m3u8</p>
+                                </button>
+                            </div>
+
+                            <div id="obs-settings-box" class="hidden p-4 rounded-xl bg-kich-bg border border-kich-border space-y-3">
+                                <div class="text-xs text-gray-300 leading-relaxed">
+                                    <strong class="text-kich-accent">Как подключить OBS Studio:</strong> укажите RTMP-адрес в OBS, а ниже вставьте выходную <strong>HLS-ссылку (.m3u8)</strong>, чтобы плеер KICH транслировал ваш поток зрителям.
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-400 uppercase mb-1">RTMP Сервер для OBS</label>
+                                        <div class="flex gap-1.5">
+                                            <input type="text" readonly value="rtmp://localhost:1935/live" id="rtmp-server-input" class="w-full bg-kich-surface border border-kich-border rounded-lg px-3 py-1.5 text-xs text-gray-200">
+                                            <button type="button" onclick="copyField('rtmp-server-input')" class="px-2.5 py-1.5 rounded-lg bg-kich-surface hover:bg-kich-surfaceHover border border-kich-border text-xs">Копир.</button>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-400 uppercase mb-1">Ключ потока</label>
+                                        <div class="flex gap-1.5">
+                                            <input type="text" readonly id="stream-key-input" value="kich_live_key" class="w-full bg-kich-surface border border-kich-border rounded-lg px-3 py-1.5 text-xs text-gray-200">
+                                            <button type="button" onclick="copyField('stream-key-input')" class="px-2.5 py-1.5 rounded-lg bg-kich-surface hover:bg-kich-surfaceHover border border-kich-border text-xs">Копир.</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-gray-400 uppercase mb-1">HLS URL потока (.m3u8 или .mp4)</label>
+                                    <input type="url" id="obs-hls-url" placeholder="http://localhost:8888/live/kich_live_key/index.m3u8" class="w-full bg-kich-surface border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="relative aspect-video w-full rounded-2xl overflow-hidden border border-kich-border bg-black">
+                            <video id="studio-preview-video" autoplay muted playsinline class="w-full h-full object-cover"></video>
+                            <div id="studio-preview-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-kich-surface/90">
+                                <i data-lucide="video-off" class="w-10 h-10 text-gray-500 mb-2"></i>
+                                <p class="text-sm font-bold text-white">Предпросмотр потока</p>
+                                <p class="text-xs text-gray-400 mt-1">Нажмите «Запустить эфир», чтобы включить камеру, экран или поток OBS.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5 space-y-5">
+                        <div class="p-5 rounded-2xl bg-kich-surface border border-kich-border space-y-4">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-gray-300">2. Информация о трансляции</h2>
+                            
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Название стрима *</label>
+                                <input type="text" id="studio-title" placeholder="Например: Вечерний стрим с подписчиками!" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Категория</label>
+                                <select id="studio-category" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                                    <option value="Общение">Общение</option>
+                                    <option value="Игры">Игры</option>
+                                    <option value="Киберспорт">Киберспорт</option>
+                                    <option value="IRL">IRL</option>
+                                    <option value="Музыка">Музыка</option>
+                                    <option value="Творчество">Творчество</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Теги (через запятую)</label>
+                                <input type="text" id="studio-tags" value="Прямой эфир, Русский" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                            </div>
+
+                            <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+                                <button type="button" id="btn-start-stream" onclick="startRealStream()" class="flex-1 py-3 px-4 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-extrabold text-sm transition flex items-center justify-center gap-2">
+                                    <i data-lucide="radio" class="w-4 h-4"></i>
+                                    <span>Запустить эфир</span>
+                                </button>
+                                <button type="button" id="btn-stop-stream" onclick="stopRealStream()" class="hidden flex-1 py-3 px-4 rounded-xl bg-kich-live hover:opacity-90 text-white font-extrabold text-sm transition flex items-center justify-center gap-2">
+                                    <i data-lucide="square" class="w-4 h-4"></i>
+                                    <span>Завершить стрим</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="studio-active-card" class="hidden p-5 rounded-2xl bg-kich-accent/10 border border-kich-accent/40 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-extrabold uppercase text-kich-accent">Вы в прямом эфире!</span>
+                                <span id="studio-viewers-count" class="text-xs font-bold text-white">1 зритель</span>
+                            </div>
+                            <p class="text-xs text-gray-300">Ваша трансляция опубликована на главной странице KICH.</p>
+                            <button onclick="openMyStreamInTheater()" class="w-full py-2.5 rounded-xl bg-kich-accent text-black font-bold text-xs hover:bg-kich-accentHover transition">
+                                Перейти в плеер и чат стрима
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 4. АДМИН-ПАНЕЛЬ ==================== -->
+            <section id="view-admin" class="hidden space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-400/15 text-amber-300 text-xs font-bold mb-2">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                            <span>ПАНЕЛЬ АДМИНИСТРАТОРА KICH</span>
+                        </div>
+                        <h1 class="text-2xl font-extrabold text-white">Управление платформой</h1>
+                        <p class="text-sm text-gray-400">Twitch-ники с галочками, роли пользователей, накрутка онлайна и боты в чате.</p>
+                    </div>
+                    <button onclick="switchView('home')" class="px-4 py-2 rounded-xl bg-kich-surface hover:bg-kich-surfaceHover border border-kich-border text-sm font-semibold text-gray-200 self-start">
+                        На главную
+                    </button>
+                </div>
+
+                <!-- БЛОК TWITCH-КАНАЛОВ НА САЙТЕ -->
+                <div class="p-5 rounded-2xl bg-kich-surface border border-kich-border space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="tv" class="w-5 h-5 text-purple-400"></i>
+                            <h2 class="text-base font-extrabold text-white">Twitch-каналы на сайте KICH</h2>
+                        </div>
+                        <span class="text-xs text-gray-400">Видео берётся с Twitch, а чат и переход в плеер — на KICH</span>
+                    </div>
+
+                    <form onsubmit="addTwitchChannel(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-semibold text-gray-400 mb-1">Никнейм на Twitch</label>
+                            <input type="text" id="admin-twitch-login" required placeholder="Например: kaicenat" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label class="block text-xs font-semibold text-gray-400 mb-1">Категория на KICH</label>
+                            <select id="admin-twitch-category" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+                                <option value="Общение">Общение</option>
+                                <option value="Игры">Игры</option>
+                                <option value="Киберспорт">Киберспорт</option>
+                                <option value="IRL">IRL</option>
+                                <option value="Музыка">Музыка</option>
+                                <option value="Творчество">Творчество</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-3 flex items-center gap-2 pb-2">
+                            <input type="checkbox" id="admin-twitch-verified" checked class="accent-kich-accent w-4 h-4 rounded">
+                            <label for="admin-twitch-verified" class="text-xs font-semibold text-gray-200 cursor-pointer">Галочка на KICH</label>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-xs transition">
+                                Добавить
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="admin-twitch-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 pt-1"></div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- БЛОК 1: ВЫДАЧА ГАЛОЧЕК И АДМИНКИ ПОЛЬЗОВАТЕЛЯМ -->
+                    <div class="p-5 rounded-2xl bg-kich-surface border border-kich-border flex flex-col justify-between space-y-4">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <i data-lucide="badge-check" class="w-5 h-5 text-kich-accent"></i>
+                                <h2 class="text-base font-extrabold text-white">Пользователи и роли</h2>
+                            </div>
+                            <p class="text-xs text-gray-400 mb-4">Выдавайте официальную галочку верификации и права администратора аккаунтам.</p>
+                            
+                            <div id="admin-users-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- БЛОК 2: НАКРУТКА ОНЛАЙНА -->
+                    <div class="p-5 rounded-2xl bg-kich-surface border border-kich-border space-y-4">
+                        <div class="flex items-center gap-2 mb-1">
+                            <i data-lucide="trending-up" class="w-5 h-5 text-kich-accent"></i>
+                            <h2 class="text-base font-extrabold text-white">Накрутка онлайна</h2>
+                        </div>
+                        <p class="text-xs text-gray-400">Добавьте зрителей на любой активный эфир или Twitch-мост с живым колебанием.</p>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-400 mb-1.5">Выберите эфир</label>
+                            <select id="admin-stream-select-boost" class="w-full bg-kich-bg border border-kich-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-kich-accent">
+                                <option value="">Нет активных стримов</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-400 mb-1.5">Количество зрителей (ботов)</label>
+                            <input type="number" id="admin-boost-amount" min="0" max="500000" value="250" class="w-full bg-kich-bg border border-kich-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-kich-accent">
+                        </div>
+
+                        <div class="grid grid-cols-4 gap-2">
+                            <button type="button" onclick="setBoostPreset(50)" class="py-1.5 rounded-lg bg-kich-bg hover:bg-kich-surfaceHover border border-kich-border text-xs font-bold">+50</button>
+                            <button type="button" onclick="setBoostPreset(500)" class="py-1.5 rounded-lg bg-kich-bg hover:bg-kich-surfaceHover border border-kich-border text-xs font-bold">+500</button>
+                            <button type="button" onclick="setBoostPreset(2500)" class="py-1.5 rounded-lg bg-kich-bg hover:bg-kich-surfaceHover border border-kich-border text-xs font-bold">+2.5K</button>
+                            <button type="button" onclick="setBoostPreset(10000)" class="py-1.5 rounded-lg bg-kich-bg hover:bg-kich-surfaceHover border border-kich-border text-xs font-bold">+10K</button>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-1">
+                            <input type="checkbox" id="admin-boost-fluctuate" checked class="accent-kich-accent w-4 h-4 rounded">
+                            <label for="admin-boost-fluctuate" class="text-xs text-gray-300">Плавное колебание онлайна (±5%)</label>
+                        </div>
+
+                        <div class="flex gap-2 pt-2">
+                            <button type="button" onclick="applyViewerBoost()" class="flex-1 py-2.5 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-xs transition">
+                                Применить онлайн
+                            </button>
+                            <button type="button" onclick="resetViewerBoost()" class="px-3.5 py-2.5 rounded-xl bg-kich-bg hover:bg-kich-surfaceHover border border-kich-border text-xs font-semibold text-gray-300">
+                                Сбросить
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- БЛОК 3: ЧАТ ИЗ БОТОВ -->
+                    <div class="p-5 rounded-2xl bg-kich-surface border border-kich-border space-y-4">
+                        <div class="flex items-center gap-2 mb-1">
+                            <i data-lucide="bot" class="w-5 h-5 text-kich-accent"></i>
+                            <h2 class="text-base font-extrabold text-white">Чат из ботов</h2>
+                        </div>
+                        <p class="text-xs text-gray-400">Автоматическая отправка сообщений в чат KICH выбранного стрима или Twitch-моста.</p>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-400 mb-1.5">Целевой эфир</label>
+                            <select id="admin-stream-select-bots" class="w-full bg-kich-bg border border-kich-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-kich-accent">
+                                <option value="">Нет активных стримов</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Скорость чата</label>
+                                <select id="admin-bot-speed" class="w-full bg-kich-bg border border-kich-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                                    <option value="4000">Спокойный (раз в 4с)</option>
+                                    <option value="2000" selected>Активный (раз в 2с)</option>
+                                    <option value="800">Хайп-режим (раз в 0.8с)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Настроение</label>
+                                <select id="admin-bot-mood" class="w-full bg-kich-bg border border-kich-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none">
+                                    <option value="hype">Поддержка и хайп 🔥</option>
+                                    <option value="questions">Вопросы стримеру ❓</option>
+                                    <option value="memes">Мемы и реакции 😂</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-400 mb-1.5">Свои фразы (по одной на строке, опционально)</label>
+                            <textarea id="admin-bot-custom-phrases" rows="3" placeholder="Лучший стрим на KICH!&#10;Привет из чата!&#10;Топ качество картинки" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3 py-2 text-xs text-white focus:outline-none"></textarea>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button type="button" id="btn-start-bots" onclick="startChatBots()" class="flex-1 py-2.5 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-xs transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="play" class="w-3.5 h-3.5 fill-black"></i>
+                                <span>Запустить ботов</span>
+                            </button>
+                            <button type="button" id="btn-stop-bots" onclick="stopChatBots()" class="hidden flex-1 py-2.5 rounded-xl bg-kich-live text-white font-bold text-xs transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                                <span>Остановить ботов</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО АВТОРИЗАЦИИ / РЕГИСТРАЦИИ ==================== -->
+    <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md rounded-3xl bg-kich-surface border border-kich-border p-6 sm:p-7 shadow-2xl relative">
+            <button onclick="closeAuthModal()" class="absolute right-5 top-5 p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-kich-surfaceHover">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <div class="flex gap-2 p-1 rounded-xl bg-kich-bg border border-kich-border mb-5">
+                <button type="button" id="tab-login" onclick="switchAuthTab('login')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-kich-surface text-white transition">Вход</button>
+                <button type="button" id="tab-register" onclick="switchAuthTab('register')" class="flex-1 py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">Регистрация</button>
+            </div>
+
+            <form id="form-login" onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase mb-1.5">Никнейм</label>
+                    <input type="text" id="login-username" required placeholder="MateSh или admin" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase mb-1.5">Пароль</label>
+                    <input type="password" id="login-password" required placeholder="••••••••" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <p class="text-[11px] text-gray-400 bg-kich-bg/80 p-2.5 rounded-xl border border-kich-border leading-relaxed">
+                    Админ-аккаунты: логин <span class="text-kich-accent font-bold">MateSh</span> / пароль <span class="text-kich-accent font-bold">msh123</span> или логин <span class="text-kich-accent font-bold">admin</span> / пароль <span class="text-kich-accent font-bold">admin</span>.
+                </p>
+                <button type="submit" class="w-full py-3 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-sm transition">
+                    Войти в KICH
+                </button>
+            </form>
+
+            <form id="form-register" onsubmit="handleRegister(event)" class="hidden space-y-4">
+                <div class="flex items-center gap-4">
+                    <img id="reg-avatar-preview" src="" alt="Аватар" class="w-16 h-16 rounded-2xl object-cover bg-kich-bg border border-kich-border shrink-0">
+                    <div class="flex-1">
+                        <label class="block text-xs font-semibold text-gray-400 mb-1.5">Аватарка профиля</label>
+                        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-kich-bg hover:bg-kich-surfaceHover border border-kich-border text-xs font-semibold cursor-pointer transition">
+                            <i data-lucide="upload" class="w-3.5 h-3.5 text-kich-accent"></i>
+                            <span>Загрузить фото</span>
+                            <input type="file" accept="image/*" onchange="handleAvatarFileChange(event, 'register')" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase mb-1.5">Придумайте никнейм</label>
+                    <input type="text" id="reg-username" required minlength="2" maxlength="20" placeholder="Например: KichStreamer" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase mb-1.5">Пароль</label>
+                    <input type="password" id="reg-password" required minlength="4" placeholder="Минимум 4 символа" class="w-full bg-kich-bg border border-kich-border focus:border-kich-accent rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-kich-accent hover:bg-kich-accentHover text-black font-bold text-sm transition">
+                    Создать аккаунт
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО ПРОФИЛЯ ==================== -->
+    <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md rounded-3xl bg-kich-surface border border-kich-border p-6 shadow-2xl relative space-y-5">
+            <button onclick="closeProfileModal()" class="absolute right-5 top-5 p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-kich-surfaceHover">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <h2 class="text-lg font-extrabold text-white">Профиль и аватарка</h2>
+
+            <div class="flex items-center gap-4">
+                <img id="profile-modal-avatar" src="" alt="Аватар" class="w-20 h-20 rounded-2xl object-cover bg-kich-bg border-2 border-kich-accent">
+                <div>
+                    <div id="profile-modal-name" class="font-bold text-base text-white flex items-center gap-1.5"></div>
+                    <p id="profile-modal-role" class="text-xs text-gray-400 mt-0.5"></p>
+                    <label class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-kich-accent text-black text-xs font-bold cursor-pointer hover:bg-kich-accentHover transition">
+                        <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                        <span>Сменить аватарку</span>
+                        <input type="file" accept="image/*" onchange="handleAvatarFileChange(event, 'profile')" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <span class="block text-xs font-semibold text-gray-400 mb-2">Или выберите готовый аватар:</span>
+                <div id="preset-avatars-grid" class="grid grid-cols-5 gap-2"></div>
+            </div>
+
+            <div class="pt-2 border-t border-kich-border flex justify-between items-center">
+                <button onclick="logoutUser()" class="px-4 py-2 rounded-xl bg-kich-live/15 hover:bg-kich-live/25 text-kich-live text-xs font-bold transition">
+                    Выйти из аккаунта
+                </button>
+                <button onclick="closeProfileModal()" class="px-4 py-2 rounded-xl bg-kich-bg border border-kich-border text-xs font-semibold text-white">
+                    Готово
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST ==================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 pointer-events-none transition-all duration-300 px-4 py-3 rounded-2xl bg-white text-black font-semibold text-sm shadow-2xl flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-kich-live"></span>
+        <span id="toast-text">Уведомление</span>
+    </div>
+
+    <script>
+        function createDefaultAvatar(initials, bgHex = '#c8ff00', textHex = '#0b0c0e') {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+                <rect width="128" height="128" rx="28" fill="${bgHex}"/>
+                <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="${textHex}" font-family="sans-serif" font-weight="900" font-size="44">${initials}</text>
+            </svg>`;
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+        }
+
+        const PRESET_AVATARS = [
+            createDefaultAvatar('K', '#c8ff00', '#0b0c0e'),
+            createDefaultAvatar('PRO', '#ff2a54', '#ffffff'),
+            createDefaultAvatar('GG', '#6366f1', '#ffffff'),
+            createDefaultAvatar('LIVE', '#10b981', '#0b0c0e'),
+            createDefaultAvatar('VIP', '#f59e0b', '#0b0c0e')
+        ];
+
+        const CATEGORIES = ['Все', 'Общение', 'Игры', 'Киберспорт', 'IRL', 'Музыка', 'Творчество'];
+
+        let users = [];
+        let currentUser = null;
+        let studioStreams = [];
+        let twitchConfigs = [];
+        let twitchChatStore = {};
+        let selectedCategory = 'Все';
+        let searchQuery = '';
+        let currentStreamMode = 'camera';
+        let localMediaStream = null;
+        let hlsInstance = null;
+        let activeTheaterStreamId = null;
+        let tempRegisterAvatar = PRESET_AVATARS[0];
+
+        let botInterval = null;
+        let activeBotStreamId = null;
+        let fluctuationInterval = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStateFromStorage();
+            renderHeaderAuth();
+            renderCategoriesBar();
+            renderSidebar();
+            renderStreamsGrid();
+            renderPresetAvatars();
+            startViewerFluctuationLoop();
+            lucide.createIcons();
+        });
+
+        function loadStateFromStorage() {
+            const savedUsers = localStorage.getItem('kich_users_v2');
+            users = savedUsers ? JSON.parse(savedUsers) : [];
+
+            if (!users.some(u => u.username.toLowerCase() === 'admin')) {
+                users.unshift({
+                    id: 'user_admin',
+                    username: 'admin',
+                    password: 'admin',
+                    avatar: createDefaultAvatar('AD', '#c8ff00', '#0b0c0e'),
+                    verified: true,
+                    isAdmin: true
+                });
+            }
+
+            const mateshUser = users.find(u => u.username.toLowerCase() === 'matesh');
+            if (mateshUser) {
+                mateshUser.isAdmin = true;
+                mateshUser.verified = true;
+            } else {
+                users.push({
+                    id: 'user_matesh',
+                    username: 'MateSh',
+                    password: 'msh123',
+                    avatar: createDefaultAvatar('MS', '#c8ff00', '#0b0c0e'),
+                    verified: true,
+                    isAdmin: true
+                });
+            }
+            saveUsers();
+
+            const savedTwitch = localStorage.getItem('kich_twitch_channels_v2');
+            if (savedTwitch) {
+                twitchConfigs = JSON.parse(savedTwitch);
+            } else {
+                twitchConfigs = [
+                    {
+                        id: 'tw_stintik',
+                        login: 'Stintik',
+                        category: 'Общение',
+                        enabled: true,
+                        verified: true,
+                        realViewers: 1,
+                        boostedViewers: 0,
+                        fluctuate: true
+                    },
+                    {
+                        id: 'tw_pgl',
+                        login: 'PGL',
+                        category: 'Киберспорт',
+                        enabled: true,
+                        verified: true,
+                        realViewers: 1,
+                        boostedViewers: 0,
+                        fluctuate: true
+                    }
+                ];
+                saveTwitchConfigs();
+            }
+
+            const savedCurrentId = localStorage.getItem('kich_current_user_id');
+            if (savedCurrentId) {
+                currentUser = users.find(u => u.id === savedCurrentId) || null;
+            }
+        }
+
+        function saveUsers() {
+            localStorage.setItem('kich_users_v2', JSON.stringify(users));
+        }
+
+        function saveTwitchConfigs() {
+            localStorage.setItem('kich_twitch_channels_v2', JSON.stringify(twitchConfigs));
+        }
+
+        function getAllVisibleStreams() {
+            const twStreams = twitchConfigs
+                .filter(cfg => cfg.enabled)
+                .map(cfg => {
+                    const streamId = 'twitch_' + cfg.login.toLowerCase();
+                    if (!twitchChatStore[streamId]) {
+                        twitchChatStore[streamId] = [
+                            { user: 'Система KICH', color: 'text-kich-accent', text: `Подключён эфир с Twitch (@${cfg.login}). Пишите в чат KICH!` }
+                        ];
+                    }
+                    return {
+                        id: streamId,
+                        userId: null,
+                        streamer: cfg.login,
+                        twitchLogin: cfg.login,
+                        avatar: createDefaultAvatar(cfg.login.slice(0, 2).toUpperCase(), '#7c3aed', '#ffffff'),
+                        verified: Boolean(cfg.verified),
+                        title: `${cfg.login} — прямой эфир (Twitch → KICH)`,
+                        category: cfg.category || 'Общение',
+                        realViewers: cfg.realViewers || 1,
+                        boostedViewers: cfg.boostedViewers || 0,
+                        fluctuate: cfg.fluctuate !== false,
+                        sourceType: 'twitch',
+                        following: false,
+                        chatMessages: twitchChatStore[streamId]
+                    };
+                });
+
+            return [...studioStreams, ...twStreams];
+        }
+
+        // ==================== НАВИГАЦИЯ И ШАПКА ====================
+        function renderHeaderAuth() {
+            const area = document.getElementById('header-auth-area');
+            const navAdmin = document.getElementById('nav-admin');
+            const homeAdminBtn = document.getElementById('home-admin-quick-btn');
+
+            if (currentUser && currentUser.isAdmin) {
+                navAdmin.classList.remove('hidden');
+                homeAdminBtn.classList.remove('hidden');
+            } else {
+                navAdmin.classList.add('hidden');
+                homeAdminBtn.classList.add('hidden');
+            }
+
+            if (!currentUser) {
+                area.innerHTML = `
+                    <button onclick="openAuthModal('login')" class="px-3.5 py-2 rounded-xl text-sm font-semibold bg-kich-surface hover:bg-kich-surfaceHover border border-kich-border text-white transition">
+                        Войти
+                    </button>
+                    <button onclick="openAuthModal('register')" class="px-4 py-2 rounded-xl text-sm font-bold bg-kich-accent hover:bg-kich-accentHover text-black transition">
+                        Регистрация
+                    </button>
+                `;
+            } else {
+                const badgeHtml = currentUser.verified
+                    ? `<i data-lucide="badge-check" class="w-4 h-4 text-kich-accent shrink-0" title="Подтверждённый аккаунт"></i>`
+                    : '';
+                area.innerHTML = `
+                    <button onclick="goToStudio()" class="hidden sm:flex px-3.5 py-2 rounded-xl text-xs font-bold bg-kich-accent hover:bg-kich-accentHover text-black transition items-center gap-1.5">
+                        <i data-lucide="radio" class="w-3.5 h-3.5"></i>
+                        <span>В эфир</span>
+                    </button>
+                    <button onclick="openProfileModal()" class="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-xl bg-kich-surface hover:bg-kich-surfaceHover border border-kich-border transition">
+                        <img src="${currentUser.avatar}" alt="${currentUser.username}" class="w-7 h-7 rounded-lg object-cover">
+                        <span class="text-xs font-bold text-white max-w-[100px] truncate">${escapeHtml(currentUser.username)}</span>
+                        ${badgeHtml}
+                    </button>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        function switchView(viewName, e) {
+            if (e) e.preventDefault();
+            if (viewName === 'admin' && (!currentUser || !currentUser.isAdmin)) {
+                showToast('Доступ разрешён только администратору');
+                return;
+            }
+
+            if (viewName !== 'theater') {
+                const twIframe = document.getElementById('theater-twitch-iframe');
+                twIframe.src = '';
+                twIframe.classList.add('hidden');
+                document.getElementById('theater-video').classList.remove('hidden');
+                activeTheaterStreamId = null;
+            }
+
+            ['home', 'theater', 'studio', 'admin'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+            });
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+
+            document.getElementById('nav-browse').className = viewName === 'home'
+                ? 'px-3.5 py-2 rounded-lg text-sm font-semibold text-kich-accent bg-kich-surface transition'
+                : 'px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-300 hover:text-white hover:bg-kich-surface transition';
+
+            document.getElementById('nav-studio').className = viewName === 'studio'
+                ? 'px-3.5 py-2 rounded-lg text-sm font-semibold text-kich-accent bg-kich-surface transition flex items-center gap-1.5'
+                : 'px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-300 hover:text-white hover:bg-kich-surface transition flex items-center gap-1.5';
+
+            if (viewName === 'admin') {
+                renderAdminPanel();
+            }
+            lucide.createIcons();
+        }
+
+        function goToStudio() {
+            if (!currentUser) {
+                openAuthModal('login');
+                showToast('Войдите или зарегистрируйтесь, чтобы начать стрим');
+                return;
+            }
+            switchView('studio');
+        }
+
+        // ==================== РЕГИСТРАЦИЯ, ВХОД И АВАТАРКА ====================
+        function openAuthModal(tab = 'login') {
+            document.getElementById('auth-modal').classList.remove('hidden');
+            document.getElementById('reg-avatar-preview').src = tempRegisterAvatar;
+            switchAuthTab(tab);
+            lucide.createIcons();
+        }
+
+        function closeAuthModal() {
+            document.getElementById('auth-modal').classList.add('hidden');
+        }
+
+        function switchAuthTab(tab) {
+            const isLogin = tab === 'login';
+            document.getElementById('form-login').classList.toggle('hidden', !isLogin);
+            document.getElementById('form-register').classList.toggle('hidden', isLogin);
+
+            document.getElementById('tab-login').className = isLogin
+                ? 'flex-1 py-2 rounded-lg text-xs font-bold bg-kich-surface text-white transition'
+                : 'flex-1 py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
+            document.getElementById('tab-register').className = !isLogin
+                ? 'flex-1 py-2 rounded-lg text-xs font-bold bg-kich-surface text-white transition'
+                : 'flex-1 py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+
+            const found = users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.password === password);
+            if (!found) {
+                showToast('Неверный никнейм или пароль');
+                return;
+            }
+
+            currentUser = found;
+            localStorage.setItem('kich_current_user_id', currentUser.id);
+            closeAuthModal();
+            renderHeaderAuth();
+            showToast(`С возвращением, ${currentUser.username}!`);
+        }
+
+        function handleRegister(e) {
+            e.preventDefault();
+            const username = document.getElementById('reg-username').value.trim();
+            const password = document.getElementById('reg-password').value;
+
+            if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+                showToast('Этот никнейм уже занят');
+                return;
+            }
+
+            const isAutoAdmin = username.toLowerCase() === 'matesh';
+
+            const newUser = {
+                id: 'user_' + Date.now(),
+                username,
+                password,
+                avatar: tempRegisterAvatar,
+                verified: isAutoAdmin,
+                isAdmin: isAutoAdmin
+            };
+
+            users.push(newUser);
+            saveUsers();
+            currentUser = newUser;
+            localStorage.setItem('kich_current_user_id', currentUser.id);
+
+            closeAuthModal();
+            renderHeaderAuth();
+            showToast(isAutoAdmin
+                ? `Аккаунт ${username} создан с правами администратора!`
+                : `Аккаунт ${username} успешно создан!`);
+        }
+
+        function handleAvatarFileChange(event, target) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                if (target === 'register') {
+                    tempRegisterAvatar = dataUrl;
+                    document.getElementById('reg-avatar-preview').src = dataUrl;
+                } else if (target === 'profile' && currentUser) {
+                    currentUser.avatar = dataUrl;
+                    saveUsers();
+                    updateUserStreamsMeta();
+                    document.getElementById('profile-modal-avatar').src = dataUrl;
+                    renderHeaderAuth();
+                    renderSidebar();
+                    renderStreamsGrid();
+                    showToast('Аватарка обновлена!');
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function openProfileModal() {
+            if (!currentUser) return;
+            document.getElementById('profile-modal-avatar').src = currentUser.avatar;
+            document.getElementById('profile-modal-name').innerHTML = `
+                <span>${escapeHtml(currentUser.username)}</span>
+                ${currentUser.verified ? '<i data-lucide="badge-check" class="w-4 h-4 text-kich-accent"></i>' : ''}
+            `;
+            document.getElementById('profile-modal-role').textContent = currentUser.isAdmin ? 'Роль: Администратор платформы' : 'Роль: Стример / Зритель';
+            document.getElementById('profile-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeProfileModal() {
+            document.getElementById('profile-modal').classList.add('hidden');
+        }
+
+        function renderPresetAvatars() {
+            const grid = document.getElementById('preset-avatars-grid');
+            grid.innerHTML = PRESET_AVATARS.map((src, idx) => `
+                <button type="button" onclick="selectPresetAvatar(${idx})" class="rounded-xl overflow-hidden border border-kich-border hover:border-kich-accent transition">
+                    <img src="${src}" alt="Пресет ${idx + 1}" class="w-full aspect-square object-cover">
+                </button>
+            `).join('');
+        }
+
+        function selectPresetAvatar(idx) {
+            if (!currentUser) return;
+            currentUser.avatar = PRESET_AVATARS[idx];
+            saveUsers();
+            updateUserStreamsMeta();
+            document.getElementById('profile-modal-avatar').src = currentUser.avatar;
+            renderHeaderAuth();
+            renderSidebar();
+            renderStreamsGrid();
+            showToast('Аватарка изменена');
+        }
+
+        function logoutUser() {
+            stopRealStream();
+            currentUser = null;
+            localStorage.removeItem('kich_current_user_id');
+            closeProfileModal();
+            renderHeaderAuth();
+            switchView('home');
+            showToast('Вы вышли из аккаунта');
+        }
+
+        function updateUserStreamsMeta() {
+            if (!currentUser) return;
+            studioStreams.forEach(s => {
+                if (s.userId === currentUser.id) {
+                    s.avatar = currentUser.avatar;
+                    s.verified = currentUser.verified;
+                }
+            });
+        }
+
+        // ==================== СТУДИЯ ВЕЩАНИЯ ====================
+        function selectStreamMode(mode) {
+            currentStreamMode = mode;
+            ['camera', 'screen', 'obs'].forEach(m => {
+                const btn = document.getElementById(`mode-btn-${m}`);
+                btn.className = m === mode
+                    ? 'p-3 rounded-xl border border-kich-accent bg-kich-accent/10 text-left transition'
+                    : 'p-3 rounded-xl border border-kich-border bg-kich-bg hover:border-gray-600 text-left transition';
+                btn.querySelector('div').className = `flex items-center gap-2 font-bold text-sm ${m === mode ? 'text-kich-accent' : 'text-white'} mb-1`;
+            });
+            document.getElementById('obs-settings-box').classList.toggle('hidden', mode !== 'obs');
+        }
+
+        async function startRealStream() {
+            if (!currentUser) {
+                openAuthModal('login');
+                return;
+            }
+
+            const title = document.getElementById('studio-title').value.trim();
+            if (!title) {
+                showToast('Введите название вашей трансляции');
+                return;
+            }
+
+            const category = document.getElementById('studio-category').value;
+            const tagsRaw = document.getElementById('studio-tags').value;
+            const tags = tagsRaw.split(',').map(t => t.trim()).filter(Boolean);
+            const previewVideo = document.getElementById('studio-preview-video');
+            const placeholder = document.getElementById('studio-preview-placeholder');
+
+            try {
+                let streamSourceType = currentStreamMode;
+                let hlsUrl = '';
+
+                if (currentStreamMode === 'camera') {
+                    localMediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                    previewVideo.srcObject = localMediaStream;
+                } else if (currentStreamMode === 'screen') {
+                    localMediaStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+                    previewVideo.srcObject = localMediaStream;
+                } else if (currentStreamMode === 'obs') {
+                    hlsUrl = document.getElementById('obs-hls-url').value.trim();
+                    if (!hlsUrl) {
+                        showToast('Укажите HLS URL потока (.m3u8 или .mp4) из OBS');
+                        return;
+                    }
+                    attachVideoSource(previewVideo, { sourceType: 'obs', hlsUrl });
+                }
+
+                placeholder.classList.add('hidden');
+                studioStreams = studioStreams.filter(s => s.userId !== currentUser.id);
+
+                const newStream = {
+                    id: 'stream_' + Date.now(),
+                    userId: currentUser.id,
+                    streamer: currentUser.username,
+                    avatar: currentUser.avatar,
+                    verified: currentUser.verified,
+                    title,
+                    category,
+                    tags: tags.length ? tags : ['Прямой эфир'],
+                    realViewers: 1,
+                    boostedViewers: 0,
+                    fluctuate: true,
+                    sourceType: streamSourceType,
+                    mediaStream: localMediaStream,
+                    hlsUrl,
+                    following: false,
+                    chatMessages: [
+                        { user: 'Система KICH', color: 'text-kich-accent', text: `Трансляция «${title}» запущена! Добро пожаловать в чат.` }
+                    ]
+                };
+
+                studioStreams.unshift(newStream);
+
+                document.getElementById('btn-start-stream').classList.add('hidden');
+                document.getElementById('btn-stop-stream').classList.remove('hidden');
+                document.getElementById('studio-active-card').classList.remove('hidden');
+                document.getElementById('studio-live-indicator').innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full bg-kich-live live-dot"></span>
+                    <span class="text-white">ВЫ В ЭФИРЕ</span>
+                `;
+
+                renderSidebar();
+                renderStreamsGrid();
+                showToast('Трансляция запущена и появилась на главной странице!');
+            } catch (err) {
+                showToast('Не удалось получить доступ к камере/экрану или потоку');
+            }
+        }
+
+        function stopRealStream() {
+            if (localMediaStream) {
+                localMediaStream.getTracks().forEach(track => track.stop());
+                localMediaStream = null;
+            }
+            const previewVideo = document.getElementById('studio-preview-video');
+            previewVideo.srcObject = null;
+            previewVideo.removeAttribute('src');
+            document.getElementById('studio-preview-placeholder').classList.remove('hidden');
+
+            if (currentUser) {
+                studioStreams = studioStreams.filter(s => s.userId !== currentUser.id);
+            }
+
+            document.getElementById('btn-start-stream').classList.remove('hidden');
+            document.getElementById('btn-stop-stream').classList.add('hidden');
+            document.getElementById('studio-active-card').classList.add('hidden');
+            document.getElementById('studio-live-indicator').innerHTML = `
+                <span class="w-2.5 h-2.5 rounded-full bg-gray-500"></span>
+                <span>ЭФИР НЕ ЗАПУЩЕН</span>
+            `;
+
+            renderSidebar();
+            renderStreamsGrid();
+            showToast('Трансляция завершена');
+        }
+
+        function openMyStreamInTheater() {
+            if (!currentUser) return;
+            const myStream = studioStreams.find(s => s.userId === currentUser.id);
+            if (myStream) openStreamTheater(myStream.id);
+        }
+
+        function attachVideoSource(videoEl, streamObj) {
+            if (hlsInstance) {
+                hlsInstance.destroy();
+                hlsInstance = null;
+            }
+            videoEl.srcObject = null;
+            videoEl.removeAttribute('src');
+
+            if (streamObj.sourceType === 'camera' || streamObj.sourceType === 'screen') {
+                if (streamObj.mediaStream) {
+                    videoEl.srcObject = streamObj.mediaStream;
+                }
+            } else if (streamObj.sourceType === 'obs' && streamObj.hlsUrl) {
+                if (streamObj.hlsUrl.includes('.m3u8') && window.Hls && Hls.isSupported()) {
+                    hlsInstance = new Hls();
+                    hlsInstance.loadSource(streamObj.hlsUrl);
+                    hlsInstance.attachMedia(videoEl);
+                } else {
+                    videoEl.src = streamObj.hlsUrl;
+                }
+            }
+        }
+
+        // ==================== ГЛАВНАЯ СТРАНИЦА И ПРОСМОТР ====================
+        function getTotalViewers(stream) {
+            return (stream.realViewers || 1) + (stream.boostedViewers || 0);
+        }
+
+        function formatNumber(n) {
+            return Math.max(0, Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        }
+
+        function renderCategoriesBar() {
+            const bar = document.getElementById('categories-bar');
+            bar.innerHTML = CATEGORIES.map(cat => {
+                const active = selectedCategory === cat;
+                return `
+                    <button onclick="selectCategory('${cat}')" class="px-4 py-2 rounded-xl text-xs font-bold transition ${active ? 'bg-kich-accent text-black' : 'bg-kich-surface hover:bg-kich-surfaceHover border border-kich-border text-gray-300'}">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(cat) {
+            selectedCategory = cat;
+            renderCategoriesBar();
+            renderStreamsGrid();
+        }
+
+        function handleSearch(val) {
+            searchQuery = val.trim().toLowerCase();
+            renderStreamsGrid();
+        }
+
+        function renderSidebar() {
+            const allStreams = getAllVisibleStreams();
+            const box = document.getElementById('sidebar-channels');
+            document.getElementById('sidebar-live-count').textContent = allStreams.length;
+
+            if (allStreams.length === 0) {
+                box.innerHTML = `<p class="hidden lg:block text-xs text-gray-500 px-2 py-3">Никого нет в эфире</p>`;
+                return;
+            }
+
+            box.innerHTML = allStreams.map(s => `
+                <button onclick="openStreamTheater('${s.id}')" class="w-full flex items-center justify-between p-2 rounded-xl hover:bg-kich-surfaceHover transition text-left group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="relative shrink-0">
+                            <img src="${s.avatar}" alt="${s.streamer}" class="w-9 h-9 rounded-xl object-cover">
+                            <span class="lg:hidden absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-kich-live ring-2 ring-kich-surface"></span>
+                        </div>
+                        <div class="hidden lg:block min-w-0">
+                            <p class="text-sm font-semibold text-gray-100 group-hover:text-kich-accent truncate flex items-center gap-1">
+                                <span>${escapeHtml(s.streamer)}</span>
+                                ${s.verified ? '<i data-lucide="badge-check" class="w-3.5 h-3.5 text-kich-accent shrink-0"></i>' : ''}
+                            </p>
+                            <p class="text-xs text-gray-400 truncate">${s.sourceType === 'twitch' ? 'Twitch → KICH' : escapeHtml(s.category)}</p>
+                        </div>
+                    </div>
+                    <div class="hidden lg:flex items-center gap-1.5 shrink-0">
+                        <span class="w-2 h-2 rounded-full bg-kich-live live-dot"></span>
+                        <span class="text-xs font-semibold text-gray-300">${formatNumber(getTotalViewers(s))}</span>
+                    </div>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderStreamsGrid() {
+            const allStreams = getAllVisibleStreams();
+            const grid = document.getElementById('streams-grid');
+            const emptyBox = document.getElementById('no-live-streams');
+            document.getElementById('live-counter-label').textContent = `Активных эфиров: ${allStreams.length}`;
+
+            const filtered = allStreams.filter(s => {
+                const byCat = selectedCategory === 'Все' || s.category === selectedCategory;
+                const byQuery = !searchQuery ||
+                    s.title.toLowerCase().includes(searchQuery) ||
+                    s.streamer.toLowerCase().includes(searchQuery) ||
+                    s.category.toLowerCase().includes(searchQuery);
+                return byCat && byQuery;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyBox.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            emptyBox.classList.add('hidden');
+            grid.innerHTML = filtered.map(s => {
+                const isTwitch = s.sourceType === 'twitch';
+                return `
+                <article onclick="openStreamTheater('${s.id}')" class="group cursor-pointer flex flex-col">
+                    <div class="relative aspect-video rounded-2xl overflow-hidden border border-kich-border group-hover:border-kich-accent/70 transition mb-3 ${isTwitch ? 'thumb-twitch' : 'thumb-cyber'} flex items-center justify-center">
+                        <div class="text-center px-4">
+                            <div class="w-12 h-12 mx-auto mb-2 rounded-2xl ${isTwitch ? 'bg-purple-500 text-white' : 'bg-kich-accent text-black'} flex items-center justify-center shadow-lg group-hover:scale-105 transition">
+                                <i data-lucide="play" class="w-6 h-6 ${isTwitch ? 'fill-white' : 'fill-black'} ml-0.5"></i>
+                            </div>
+                            <span class="text-xs font-bold text-white/90">${isTwitch ? 'Смотреть Twitch-эфир на KICH' : 'Нажмите, чтобы смотреть эфир'}</span>
+                        </div>
+                        <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-md bg-kich-live text-white text-[11px] font-extrabold tracking-wide flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>
+                                В ЭФИРЕ
+                            </span>
+                            ${isTwitch ? `<span class="px-2 py-0.5 rounded-md bg-purple-600 text-white text-[10px] font-extrabold uppercase">TWITCH</span>` : ''}
+                        </div>
+                        <div id="card-viewers-${s.id}" class="absolute bottom-3 left-3 px-2 py-0.5 rounded-md bg-black/75 backdrop-blur-sm text-xs font-semibold text-white">
+                            ${formatNumber(getTotalViewers(s))} зрителей
+                        </div>
+                    </div>
+
+                    <div class="flex items-start gap-3">
+                        <img src="${s.avatar}" alt="${s.streamer}" class="w-10 h-10 rounded-xl object-cover shrink-0 mt-0.5">
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-sm font-bold text-white group-hover:text-kich-accent line-clamp-1 transition">${escapeHtml(s.title)}</h3>
+                            <p class="text-xs font-semibold text-gray-300 mt-0.5 flex items-center gap-1">
+                                <span>${escapeHtml(s.streamer)}</span>
+                                ${s.verified ? '<i data-lucide="badge-check" class="w-3.5 h-3.5 text-kich-accent"></i>' : ''}
+                            </p>
+                            <p class="text-xs text-gray-500 mt-0.5">${escapeHtml(s.category)}</p>
+                        </div>
+                    </div>
+                </article>
+            `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function openStreamTheater(streamId) {
+            const stream = getAllVisibleStreams().find(s => s.id === streamId);
+            if (!stream) return;
+
+            activeTheaterStreamId = stream.id;
+            switchView('theater');
+
+            const videoEl = document.getElementById('theater-video');
+            const twIframe = document.getElementById('theater-twitch-iframe');
+
+            if (stream.sourceType === 'twitch') {
+                videoEl.classList.add('hidden');
+                videoEl.srcObject = null;
+                videoEl.removeAttribute('src');
+
+                const parentHost = window.location.hostname || 'localhost';
+                twIframe.src = `https://player.twitch.tv/?channel=${encodeURIComponent(stream.twitchLogin)}&parent=${encodeURIComponent(parentHost)}&muted=false`;
+                twIframe.classList.remove('hidden');
+                document.getElementById('theater-source-badge').textContent = `Twitch-мост (${stream.twitchLogin}) + Чат KICH`;
+            } else {
+                twIframe.src = '';
+                twIframe.classList.add('hidden');
+                videoEl.classList.remove('hidden');
+                attachVideoSource(videoEl, stream);
+                document.getElementById('theater-source-badge').textContent = stream.sourceType === 'obs' ? 'Поток OBS Studio' : 'Прямой WebRTC-эфир';
+            }
+
+            document.getElementById('theater-title').textContent = stream.title;
+            document.getElementById('theater-category').textContent = stream.category;
+            document.getElementById('theater-avatar').src = stream.avatar;
+            document.getElementById('theater-viewers-badge').textContent = `${formatNumber(getTotalViewers(stream))} зрителей`;
+
+            document.getElementById('theater-streamer').innerHTML = `
+                <span>${escapeHtml(stream.streamer)}</span>
+                ${stream.verified ? '<i data-lucide="badge-check" class="w-4 h-4 text-kich-accent"></i>' : ''}
+            `;
+
+            document.getElementById('chat-bot-status-pill').classList.toggle('hidden', activeBotStreamId !== stream.id);
+            renderTheaterChat(stream);
+            lucide.createIcons();
+        }
+
+        function renderTheaterChat(stream) {
+            const chatBox = document.getElementById('chat-messages');
+            chatBox.innerHTML = stream.chatMessages.map(m => `
+                <div class="leading-relaxed">
+                    <span class="font-bold ${m.color}">${escapeHtml(m.user)}:</span>
+                    <span class="text-gray-200 ml-1">${escapeHtml(m.text)}</span>
+                </div>
+            `).join('');
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function sendChatMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text || !activeTheaterStreamId) return;
+
+            const stream = getAllVisibleStreams().find(s => s.id === activeTheaterStreamId);
+            if (!stream) return;
+
+            const senderName = currentUser ? currentUser.username : 'Гость';
+            stream.chatMessages.push({
+                user: senderName,
+                color: 'text-kich-accent',
+                text
+            });
+            input.value = '';
+            renderTheaterChat(stream);
+        }
+
+        function toggleFollowCurrent() {
+            showToast('Вы подписались на канал!');
+        }
+
+        // ==================== АДМИН-ПАНЕЛЬ ====================
+        function renderAdminPanel() {
+            const allStreams = getAllVisibleStreams();
+
+            const twList = document.getElementById('admin-twitch-list');
+            twList.innerHTML = twitchConfigs.length
+                ? twitchConfigs.map(cfg => `
+                    <div class="p-3 rounded-xl bg-kich-bg border border-kich-border flex flex-col justify-between gap-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-xs font-extrabold text-white flex items-center gap-1 truncate">
+                                    <span>${escapeHtml(cfg.login)}</span>
+                                    ${cfg.verified ? '<i data-lucide="badge-check" class="w-3.5 h-3.5 text-kich-accent shrink-0"></i>' : ''}
+                                </div>
+                                <span class="text-[11px] text-purple-400">Twitch • ${escapeHtml(cfg.category)}</span>
+                            </div>
+                            <button onclick="removeTwitchChannel('${cfg.id}')" class="p-1.5 rounded-lg text-gray-400 hover:text-kich-live hover:bg-kich-surfaceHover transition" title="Удалить">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-kich-border/60 text-xs">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-200 font-semibold">
+                                <input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="toggleTwitchEnabled('${cfg.id}', this.checked)" class="accent-kich-accent w-4 h-4 rounded">
+                                <span>На KICH</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-300">
+                                <input type="checkbox" ${cfg.verified ? 'checked' : ''} onchange="toggleTwitchVerified('${cfg.id}', this.checked)" class="accent-kich-accent w-4 h-4 rounded">
+                                <span>Галочка</span>
+                            </label>
+                        </div>
+                    </div>
+                `).join('')
+                : `<p class="text-xs text-gray-500 col-span-full">Пока нет добавленных Twitch-каналов.</p>`;
+
+            const usersList = document.getElementById('admin-users-list');
+            usersList.innerHTML = users.map(u => {
+                const isSelf = currentUser && u.id === currentUser.id;
+                return `
+                    <div class="flex flex-col gap-2 p-2.5 rounded-xl bg-kich-bg border border-kich-border">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <img src="${u.avatar}" alt="${u.username}" class="w-8 h-8 rounded-lg object-cover shrink-0">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-white flex items-center gap-1 truncate">
+                                        <span>${escapeHtml(u.username)}</span>
+                                        ${u.verified ? '<i data-lucide="badge-check" class="w-3.5 h-3.5 text-kich-accent shrink-0"></i>' : ''}
+                                    </div>
+                                    <span class="text-[11px] ${u.isAdmin ? 'text-amber-400 font-semibold' : 'text-gray-500'}">
+                                        ${u.isAdmin ? 'Администратор' : 'Пользователь'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-kich-border/60">
+                            <button onclick="toggleUserVerification('${u.id}')" class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${u.verified ? 'bg-kich-surfaceHover text-gray-300 hover:text-white border border-kich-border' : 'bg-kich-accent text-black hover:bg-kich-accentHover'}">
+                                ${u.verified ? 'Снять галочку' : 'Выдать галочку'}
+                            </button>
+                            ${!isSelf ? `
+                                <button onclick="toggleUserAdmin('${u.id}')" class="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${u.isAdmin ? 'bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/40' : 'bg-kich-surface hover:bg-kich-surfaceHover text-amber-300 border border-kich-border'}">
+                                    ${u.isAdmin ? 'Снять админку' : 'Выдать админку'}
+                                </button>
+                            ` : '<span class="px-2 py-1 text-[10px] text-gray-500">Вы (текущий)</span>'}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const optionsHtml = allStreams.length
+                ? allStreams.map(s => `<option value="${s.id}">${escapeHtml(s.streamer)} (${s.sourceType === 'twitch' ? 'Twitch' : 'KICH'}) — ${escapeHtml(s.title)}</option>`).join('')
+                : `<option value="">Нет активных эфиров</option>`;
+
+            document.getElementById('admin-stream-select-boost').innerHTML = optionsHtml;
+            document.getElementById('admin-stream-select-bots').innerHTML = optionsHtml;
+
+            lucide.createIcons();
+        }
+
+        function addTwitchChannel(e) {
+            e.preventDefault();
+            const rawLogin = document.getElementById('admin-twitch-login').value.trim().replace(/^@/, '');
+            const cleanLogin = rawLogin.replace(/[^a-zA-Z0-9_]/g, '');
+            if (!cleanLogin) {
+                showToast('Введите корректный никнейм Twitch на латинице');
+                return;
+            }
+
+            const category = document.getElementById('admin-twitch-category').value;
+            const verified = document.getElementById('admin-twitch-verified').checked;
+
+            const existing = twitchConfigs.find(c => c.login.toLowerCase() === cleanLogin.toLowerCase());
+            if (existing) {
+                existing.enabled = true;
+                existing.verified = verified;
+                existing.category = category;
+            } else {
+                twitchConfigs.unshift({
+                    id: 'tw_' + Date.now(),
+                    login: cleanLogin,
+                    category,
+                    enabled: true,
+                    verified,
+                    realViewers: 1,
+                    boostedViewers: 0,
+                    fluctuate: true
+                });
+            }
+
+            saveTwitchConfigs();
+            document.getElementById('admin-twitch-login').value = '';
+            renderAdminPanel();
+            renderSidebar();
+            renderStreamsGrid();
+            showToast(`Twitch-канал ${cleanLogin} добавлен на KICH`);
+        }
+
+        function toggleTwitchEnabled(id, checked) {
+            const cfg = twitchConfigs.find(c => c.id === id);
+            if (!cfg) return;
+            cfg.enabled = checked;
+            saveTwitchConfigs();
+            renderAdminPanel();
+            renderSidebar();
+            renderStreamsGrid();
+            showToast(checked ? `Эфир ${cfg.login} показан на KICH` : `Эфир ${cfg.login} скрыт с KICH`);
+        }
+
+        function toggleTwitchVerified(id, checked) {
+            const cfg = twitchConfigs.find(c => c.id === id);
+            if (!cfg) return;
+            cfg.verified = checked;
+            saveTwitchConfigs();
+            renderAdminPanel();
+            renderSidebar();
+            renderStreamsGrid();
+            showToast(checked ? `Галочка выдана ${cfg.login}` : `Галочка снята у ${cfg.login}`);
+        }
+
+        function removeTwitchChannel(id) {
+            twitchConfigs = twitchConfigs.filter(c => c.id !== id);
+            saveTwitchConfigs();
+            renderAdminPanel();
+            renderSidebar();
+            renderStreamsGrid();
+            showToast('Twitch-канал удалён');
+        }
+
+        function toggleUserVerification(userId) {
+            const target = users.find(u => u.id === userId);
+            if (!target) return;
+
+            target.verified = !target.verified;
+            saveUsers();
+
+            if (currentUser && currentUser.id === target.id) {
+                currentUser.verified = target.verified;
+                renderHeaderAuth();
+            }
+
+            updateUserStreamsMeta();
+            renderAdminPanel();
+            renderSidebar();
+            renderStreamsGrid();
+            showToast(target.verified ? `Галочка выдана пользователю ${target.username}` : `Галочка снята у ${target.username}`);
+        }
+
+        function toggleUserAdmin(userId) {
+            const target = users.find(u => u.id === userId);
+            if (!target) return;
+            if (currentUser && target.id === currentUser.id) {
+                showToast('Нельзя снять права администратора с самого себя');
+                return;
+            }
+
+            target.isAdmin = !target.isAdmin;
+            saveUsers();
+            renderAdminPanel();
+            showToast(target.isAdmin
+                ? `Права администратора выданы пользователю ${target.username}`
+                : `Права администратора сняты у ${target.username}`);
+        }
+
+        function setBoostPreset(val) {
+            document.getElementById('admin-boost-amount').value = val;
+        }
+
+        function applyViewerBoost() {
+            const streamId = document.getElementById('admin-stream-select-boost').value;
+            const stream = getAllVisibleStreams().find(s => s.id === streamId);
+            if (!stream) {
+                showToast('Выберите активный эфир');
+                return;
+            }
+
+            const amount = parseInt(document.getElementById('admin-boost-amount').value, 10) || 0;
+            const fluctuate = document.getElementById('admin-boost-fluctuate').checked;
+
+            if (stream.sourceType === 'twitch') {
+                const cfg = twitchConfigs.find(c => ('twitch_' + c.login.toLowerCase()) === stream.id);
+                if (cfg) {
+                    cfg.boostedViewers = Math.max(0, amount);
+                    cfg.fluctuate = fluctuate;
+                    saveTwitchConfigs();
+                }
+            } else {
+                stream.boostedViewers = Math.max(0, amount);
+                stream.fluctuate = fluctuate;
+            }
+
+            refreshViewerCountersUI();
+            showToast(`Онлайн на эфире ${stream.streamer} обновлён`);
+        }
+
+        function resetViewerBoost() {
+            const streamId = document.getElementById('admin-stream-select-boost').value;
+            const stream = getAllVisibleStreams().find(s => s.id === streamId);
+            if (!stream) return;
+
+            if (stream.sourceType === 'twitch') {
+                const cfg = twitchConfigs.find(c => ('twitch_' + c.login.toLowerCase()) === stream.id);
+                if (cfg) {
+                    cfg.boostedViewers = 0;
+                    saveTwitchConfigs();
+                }
+            } else {
+                stream.boostedViewers = 0;
+            }
+
+            refreshViewerCountersUI();
+            showToast('Накрутка онлайна сброшена');
+        }
+
+        function startViewerFluctuationLoop() {
+            fluctuationInterval = setInterval(() => {
+                let changed = false;
+                studioStreams.forEach(s => {
+                    if (s.boostedViewers > 0 && s.fluctuate) {
+                        const delta = Math.max(1, Math.round(s.boostedViewers * 0.04));
+                        const shift = Math.floor(Math.random() * (delta * 2 + 1)) - delta;
+                        s.boostedViewers = Math.max(1, s.boostedViewers + shift);
+                        changed = true;
+                    }
+                });
+                twitchConfigs.forEach(cfg => {
+                    if (cfg.enabled && cfg.boostedViewers > 0 && cfg.fluctuate) {
+                        const delta = Math.max(1, Math.round(cfg.boostedViewers * 0.04));
+                        const shift = Math.floor(Math.random() * (delta * 2 + 1)) - delta;
+                        cfg.boostedViewers = Math.max(1, cfg.boostedViewers + shift);
+                        changed = true;
+                    }
+                });
+                if (changed) refreshViewerCountersUI();
+            }, 3000);
+        }
+
+        function refreshViewerCountersUI() {
+            renderSidebar();
+            const allStreams = getAllVisibleStreams();
+            allStreams.forEach(s => {
+                const cardBadge = document.getElementById(`card-viewers-${s.id}`);
+                if (cardBadge) cardBadge.textContent = `${formatNumber(getTotalViewers(s))} зрителей`;
+                if (currentUser && s.userId === currentUser.id) {
+                    const studioCount = document.getElementById('studio-viewers-count');
+                    if (studioCount) studioCount.textContent = `${formatNumber(getTotalViewers(s))} зрителей`;
+                }
+                if (activeTheaterStreamId === s.id) {
+                    document.getElementById('theater-viewers-badge').textContent = `${formatNumber(getTotalViewers(s))} зрителей`;
+                }
+            });
+        }
+
+        const BOT_NICKS = [
+            'cyber_wolf', 'nika_play', 'dark_kich', 'alex_stream', 'luna_99',
+            'pro_gamer_ru', 'vibe_check', 'kiber_kot', 'maxon_tv', 'alina_star',
+            'zero_lag', 'neon_rider', 'ghost_walker', 'danya_top', 'kich_fan'
+        ];
+        const BOT_COLORS = ['text-kich-accent', 'text-sky-400', 'text-rose-400', 'text-purple-400', 'text-emerald-400', 'text-amber-300'];
+        const BOT_PHRASES = {
+            hype: [
+                'Топовый эфир, смотрю с самого начала 🔥',
+                'W стрим!! Качество просто пушка',
+                'Привет всем в чате KICH!',
+                'Лучший стример на площадке 💯',
+                'Залетел на огонёк, атмосфера супер',
+                'Го ещё катку!'
+            ],
+            questions: [
+                'Сколько по времени сегодня стрим будет?',
+                'Какие настройки OBS используешь? Картинка чёткая',
+                'Будет ли розыгрыш для подписчиков?',
+                'Из какого города стримишь?',
+                'Во что дальше планируешь залететь?'
+            ],
+            memes: [
+                'Ахахахахах ну это классика 😂',
+                'F в чат',
+                '7777777',
+                'Момент на клип 100%',
+                'Неожиданный поворот 👀'
+            ]
+        };
+
+        function startChatBots() {
+            const streamId = document.getElementById('admin-stream-select-bots').value;
+            const stream = getAllVisibleStreams().find(s => s.id === streamId);
+            if (!stream) {
+                showToast('Выберите активный эфир для запуска ботов');
+                return;
+            }
+
+            stopChatBots(true);
+            activeBotStreamId = stream.id;
+            const speed = parseInt(document.getElementById('admin-bot-speed').value, 10) || 2000;
+            const mood = document.getElementById('admin-bot-mood').value;
+            const customRaw = document.getElementById('admin-bot-custom-phrases').value.trim();
+            const customList = customRaw ? customRaw.split('\n').map(l => l.trim()).filter(Boolean) : [];
+            const pool = customList.length ? customList : BOT_PHRASES[mood];
+
+            document.getElementById('btn-start-bots').classList.add('hidden');
+            document.getElementById('btn-stop-bots').classList.remove('hidden');
+
+            botInterval = setInterval(() => {
+                const target = getAllVisibleStreams().find(s => s.id === activeBotStreamId);
+                if (!target) {
+                    stopChatBots(true);
+                    return;
+                }
+                const nick = BOT_NICKS[Math.floor(Math.random() * BOT_NICKS.length)];
+                const color = BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)];
+                const phrase = pool[Math.floor(Math.random() * pool.length)];
+
+                target.chatMessages.push({ user: nick, color, text: phrase });
+                if (target.chatMessages.length > 80) target.chatMessages.shift();
+
+                if (activeTheaterStreamId === target.id) {
+                    document.getElementById('chat-bot-status-pill').classList.remove('hidden');
+                    renderTheaterChat(target);
+                }
+            }, speed);
+
+            showToast(`Чат-боты запущены на эфире ${stream.streamer}`);
+        }
+
+        function stopChatBots(silent = false) {
+            if (botInterval) {
+                clearInterval(botInterval);
+                botInterval = null;
+            }
+            activeBotStreamId = null;
+            document.getElementById('btn-start-bots').classList.remove('hidden');
+            document.getElementById('btn-stop-bots').classList.add('hidden');
+            document.getElementById('chat-bot-status-pill').classList.add('hidden');
+            if (!silent) showToast('Чат-боты остановлены');
+        }
+
+        function copyField(id) {
+            const input = document.getElementById(id);
+            input.select();
+            document.execCommand('copy');
+            showToast('Скопировано в буфер обмена');
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2800);
+        }
+    </script>
+</body>
+</html>
